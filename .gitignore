@@ -216,3 +216,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Restoring target files created by CESM_scripts/make_restoring_target.py (~700 MB each)
+restoring_targets/

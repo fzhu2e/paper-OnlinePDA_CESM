@@ -1,0 +1,37 @@
+#!/bin/zsh
+#PBS -N gen_ts
+#PBS -S /bin/zsh
+# ==============================================
+# Generate the timeseries of a finished SR or FR case for the components in COMPS.
+# The job of the first component group (GEN_TS_COMP_GROUPS[1]) also copies the rest/ and logs/ folders of the archive to TS_DIR.
+# Normally submitted by postrun_chain.zsh; to run it by hand on a finished case:
+#   qsub -A <account> -q main -l select=1:ncpus=128:mpiprocs=1 -l walltime=04:00:00 -l job_priority=premium \
+#     -o <case_dir>/chain.gen_ts_ocn.log -j oe -v CHAIN_ENV=<case_dir>/chain.env,COMPS=ocn gen_ts.pbs
+# ==============================================
+set -e
+source ${CHAIN_ENV}
+echo ">>> $(date): gen_ts for ${HIST_DIR:t}, components: ${COMPS}, years ${TS_YEARS[1]}-${TS_YEARS[2]}"
+
+source ${LMOD_ROOT}/lmod/init/zsh
+module load nco
+
+${PYTHON} ${SCRIPTS_DIR}/gen_ts.py \
+  --hist-dir ${HIST_DIR} --ts-dir ${TS_DIR} --staging-dir ${TS_STAGING} \
+  --years ${TS_YEARS} --timestep ${TS_NYRS} --comps ${=COMPS} --nproc 128
+
+echo ">>> $(date): gen_ts done"
+
+# keep a copy of the restart files and logs next to the timeseries (done once per case, by the job of the first component group)
+if [[ ${COMPS} == ${GEN_TS_COMP_GROUPS[1]} ]]; then
+  # interim restart sets (if saved) lack the POP rpointer files needed to branch from them
+  zsh ${SCRIPTS_DIR}/fix_interim_rpointers.zsh ${HIST_DIR}
+  for d in rest logs; do
+    if [[ -d ${HIST_DIR}/${d} ]]; then
+      mkdir -p ${TS_DIR}
+      rsync -a ${HIST_DIR}/${d} ${TS_DIR}/
+      echo ">>> $(date): copied ${HIST_DIR}/${d} to ${TS_DIR}/${d}"
+    else
+      echo ">>> no ${HIST_DIR}/${d}; skipped"
+    fi
+  done
+fi

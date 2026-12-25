@@ -1,0 +1,26 @@
+#!/bin/zsh
+#PBS -N sr2fr
+#PBS -S /bin/zsh
+# ==============================================
+# SR -> FR: create the FR target from the archived SR run, then create, build & submit the FR case.
+# Normally submitted by postrun_chain.zsh; to run it by hand on a finished SR case:
+#   qsub -A <account> -q develop -l select=1:ncpus=16:mem=32GB -l walltime=06:00:00 \
+#     -o <SR_case_dir>/chain.sr2fr.log -j oe -v CHAIN_ENV=<SR_case_dir>/chain.env sr2fr.pbs
+# or simply run `run_FR.zsh <P|N> <member>` (with the same options as the SR run) on a node with enough memory.
+# ==============================================
+set -e
+source ${CHAIN_ENV}
+export ACCOUNT PRIORITY POP_DT_COUNT TS_STAGING_ROOT  # the FR case inherits the account, job priority, POP dt_count & gen_ts staging root of the SR case
+echo ">>> $(date): sr2fr for the ${EXP}-case, member ${MEMBER}${TAG:+, tag ${TAG}}"
+
+if [[ -n ${LMOD_ROOT} && -f ${LMOD_ROOT}/lmod/init/zsh ]]; then
+  source ${LMOD_ROOT}/lmod/init/zsh
+  module load ncarenv || true
+fi
+
+args=(-r ${RECON} --tau ${TAU_DAYS:-20} -t "${TAG}")
+(( ${SALT:-1} )) || args+=(--no-salt)
+(( ${MPOST:-1} )) || args+=(--no-mpost)
+zsh ${SCRIPTS_DIR}/run_FR.zsh "${args[@]}" ${EXP} ${MEMBER}
+
+echo ">>> $(date): sr2fr done"
